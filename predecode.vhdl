@@ -110,6 +110,15 @@ architecture behaviour of predecoder is
         2#000100_10000#                    =>  INSN_maddhd,
         2#000100_10001#                    =>  INSN_maddhdu,
         2#000100_10011#                    =>  INSN_maddld,
+        
+-- VSX instructions (primary opcode 60 = 111100)
+    -- Using secondary opcodes 0,1,2,3 (bits 10:1 of instruction)
+    2#111100_00000#  =>  INSN_vsx_vaddubm,
+    2#111100_00001#  =>  INSN_vsx_vsububm,
+    2#111100_00010#  =>  INSN_vsx_vand,
+    2#111100_00011#  =>  INSN_vsx_vor,
+
+
         -- major opcode 30
         2#011110_01000# to 2#011110_01001# =>  INSN_rldic,
         2#011110_01010# to 2#011110_01011# =>  INSN_rldic,
@@ -598,6 +607,12 @@ begin
                     -- and columns 16-31 are in the major table.
                     illegal := not iword(5) and (not iword(4) or not iword(3));
                     use_row := not iword(5);
+
+
+when "111100" => -- 60: VSX instructions
+        -- handled by vsx_unit
+
+
 
                 when "111111" => -- 63
                     -- floating point operations, general and double-precision

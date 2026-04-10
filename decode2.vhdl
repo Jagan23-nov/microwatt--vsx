@@ -229,6 +229,7 @@ architecture behaviour of decode2 is
         OP_MFMSR    => "111",
         OP_MFCR     => "111",
         OP_SETB     => "111",
+        OP_VSX      => "110",           -- vsx_result
         others      => "000"            -- default to adder_result
         );
 

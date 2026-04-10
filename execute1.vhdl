@@ -191,6 +191,7 @@ architecture behaviour of execute1 is
     signal alu_result: std_ulogic_vector(63 downto 0);
     signal adder_result: std_ulogic_vector(63 downto 0);
     signal misc_result: std_ulogic_vector(63 downto 0);
+    signal vsx_result : std_ulogic_vector(63 downto 0);
     signal muldiv_result: std_ulogic_vector(63 downto 0);
     signal shortmul_result: std_ulogic_vector(63 downto 0);
     signal spr_result: std_ulogic_vector(63 downto 0);
@@ -597,14 +598,24 @@ begin
 
     -- First stage result mux
     s1_sel <= e_in.result_sel when ex1.busy = '0' else "100";
-    with s1_sel select alu_result <=
+with s1_sel select alu_result <=
         adder_result       when "000",
         logical_result     when "001",
         rotator_result     when "010",
         shortmul_result    when "011",
         muldiv_result      when "100",
         ramspr_result      when "101",
+        vsx_result         when "110",
         misc_result        when others;
+
+-- VSX execution unit
+    vsx_0: entity work.vsx_unit
+        port map (
+            ra     => e_in.read_data1,
+            rb     => e_in.read_data2,
+            insn   => e_in.insn,
+            result => vsx_result
+        );
 
     execute1_0: process(clk)
     begin
@@ -1117,6 +1128,7 @@ begin
             when OP_CMPEQB =>
             when OP_LOGIC | OP_XOR | OP_PRTY | OP_CMPB | OP_EXTS |
                 OP_BPERM | OP_BREV | OP_BCD =>
+            when OP_VSX =>
 
 	    when OP_B =>
                 v.take_branch := '1';

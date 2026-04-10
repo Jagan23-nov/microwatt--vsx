@@ -6,7 +6,7 @@ package decode_types is
 			 OP_ATTN, OP_B, OP_BC, OP_BCREG,
 			 OP_BCD, OP_BPERM, OP_BREV,
                          OP_CMP, OP_CMPB, OP_CMPEQB, OP_CMPRB,
-			 OP_CNTZ, OP_CROP,
+			 OP_CNTZ, OP_CROP, OP_VSX,
 			 OP_DARN, OP_DCBF, OP_DCBST, OP_DCBT, OP_DCBTST,
 			 OP_DCBZ, OP_ICBI, OP_ICBT,
                          OP_FP_CMP, OP_FP_ARITH, OP_FP_MOVE, OP_FP_MISC,
@@ -280,6 +280,12 @@ package decode_types is
         INSN_maddld,
         INSN_maddhd,
         INSN_maddhdu,
+
+-- VSX instructions
+    INSN_vsx_vaddubm,
+    INSN_vsx_vsububm,
+    INSN_vsx_vand,
+    INSN_vsx_vor,
 
         -- pad to 256 to simplify comparison logic
         INSN_235,
@@ -558,6 +564,13 @@ package body decode_types is
             when INSN_fdivs     => return "111011";
             when INSN_fsubs     => return "111011";
             when INSN_fadds     => return "111011";
+
+when INSN_vsx_vaddubm => return "111100";  -- opcode 60
+    when INSN_vsx_vsububm => return "111100";
+    when INSN_vsx_vand    => return "111100";
+    when INSN_vsx_vor     => return "111100";
+
+
             when INSN_fsqrts    => return "111011";
             when INSN_fres      => return "111011";
             when INSN_fmuls     => return "111011";
