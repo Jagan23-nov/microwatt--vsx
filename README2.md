@@ -1,6 +1,6 @@
 # VSX Instructions for Microwatt
 
-This repository is a fork of the [Microwatt](https://github.com/antonblanchard/microwatt) open-source POWER ISA soft processor, extended with custom VSX-style instructions implemented using Power ISA primary opcode 22 (the reserved custom opcode sandbox) and opcode 60.
+This repository is a fork of the [Microwatt](https://github.com/antonblanchard/microwatt) open-source POWER ISA soft processor, extended with custom VSX-style instructions using Power ISA primary opcode 60 (the standard VSX opcode space).
 
 ---
 
@@ -8,12 +8,15 @@ This repository is a fork of the [Microwatt](https://github.com/antonblanchard/m
 
 Four new VSX-style instructions that operate on 64-bit integer registers, treating each register as 8 packed bytes:
 
-| Instruction | Opcode | Secondary | Operation |
-|---|---|---|---|
-| `vsx_vaddubm` | 60 | 0 | Add bytes modulo (byte-wise wrap) |
-| `vsx_vsububm` | 60 | 1 | Subtract bytes modulo (byte-wise wrap) |
-| `vsx_vand` | 60 | 2 | Bitwise AND of two registers |
-| `vsx_vor` | 60 | 3 | Bitwise OR of two registers |
+| Instruction | Opcode | Secondary | Correct `.long` | Operation |
+|---|---|---|---|---|
+| `vsx_vaddubm` | 60 | 0 | `0xF0A32000` | Add bytes modulo (byte-wise wrap) |
+| `vsx_vsububm` | 60 | 1 | `0xF0A32001` | Subtract bytes modulo (byte-wise wrap) |
+| `vsx_vand`    | 60 | 2 | `0xF0A32002` | Bitwise AND of two registers |
+| `vsx_vor`     | 60 | 3 | `0xF0A32003` | Bitwise OR of two registers |
+
+> **Note**: The secondary opcode XO is placed in bits [1:0] of the instruction word.
+> XO=1 → `...0001`, XO=2 → `...0010`, XO=3 → `...0011`.
 
 ---
 
@@ -44,7 +47,7 @@ entity vsx_unit is
 end entity vsx_unit;
 ```
 
-The unit dispatches on `insn(1 downto 0)` (the lowest 2 bits of the secondary opcode) to select the operation.
+The unit dispatches on `insn(1 downto 0)` (bits [1:0] of the instruction word) to select the operation.
 
 ---
 
@@ -82,8 +85,8 @@ Instruction word
 ### Build the simulator
 
 ```bash
-git clone https://github.com/YOUR_USERNAME/microwatt
-cd microwatt
+git clone https://github.com/Jagan23-nov/microwatt-vsx
+cd microwatt-vsx
 make
 ```
 
@@ -93,76 +96,109 @@ A successful build produces `core_tb` with no errors.
 
 ```bash
 cd tests/vsx
+rm -f vsx.o vsx.bin vsx.elf vsx.hex
 make
-cp main_ram.bin ../../main_ram.bin
+cp vsx.bin ../../main_ram.bin
 cd ../..
-./core_tb 2>&1 | grep -i "vsx\|result\|test\|pass\|fail\|0x"
+./core_tb > console_out.txt 2>debug_out.txt
+grep -a "PASS\|FAIL\|===" debug_out.txt
 ```
 
-### Expected output
+### Verified output — ALL TESTS PASSED
 
 ```
-Decode insn_vsx_vaddubm F0A32000 at 0000000000001140
-execute 0000000000001140 op=op_vsx wr=05 we='1' tag=0'1'
-Decode insn_vsx_vand F0A32002 at 0000000000001178
-execute 0000000000001178 op=op_vsx wr=05 we='1' tag=3'1'
+=== VSX Unit Tests ===
+Test vaddubm: PASS
+Test vsububm: PASS
+Test vand   : PASS
+Test vor    : PASS
+=== Summary ===
+ALL TESTS PASSED
 ```
 
-- `Decode insn_vsx_*` — instruction recognised correctly in predecode/decode stage
-- `op=op_vsx` — instruction reached execute stage with correct operation type
-- `we='1'` — result written back to register file successfully
+### What each result confirms
+
+| Output | Meaning |
+|---|---|
+| `Test vaddubm: PASS` | `0x0102030405060708 + 0x0807060504030201 = 0x0909090909090909` |
+| `Test vsububm: PASS` | `0x0A0A0A0A0A0A0A0A - 0x0101010101010101 = 0x0909090909090909` |
+| `Test vand: PASS`    | `0xFF00FF00FF00FF00 AND 0xF0F0F0F0F0F0F0F0 = 0xF000F000F000F000` |
+| `Test vor: PASS`     | `0xFF00FF00FF00FF00 OR 0x00FF00FF00FF00FF = 0xFFFFFFFFFFFFFFFF` |
 
 ---
 
 ## Using the Instructions in C
 
-Since GCC does not natively support these custom opcodes, use inline assembly macros:
+Since GCC does not natively support these custom opcodes, use inline assembly with hardcoded `.long` values.
+The opcode is constructed as: `(60<<26) | (RT<<21) | (RA<<16) | (RB<<11) | XO`
 
 ```c
-/* VSX vector add bytes modulo */
-asm(".macro vsx_vaddubm rt:req,ra:req,rb:req\n"
-    ".long (60<<26)|((\\rt&0x1f)<<21)|((\\ra&0x1f)<<16)"
-    "|((\\rb&0x1f)<<11)|0\n"
-    ".endm\n");
+/* RT=r5, RA=r3, RB=r4 */
+#define vsx_vaddubm(result, a, b)                     \
+    do {                                               \
+        register uint64_t _a __asm__("r3") = (a);     \
+        register uint64_t _b __asm__("r4") = (b);     \
+        register uint64_t _r __asm__("r5");            \
+        __asm__ volatile(".long 0xF0A32000\n\t"        \
+            : "=r"(_r) : "r"(_a), "r"(_b));           \
+        (result) = _r;                                 \
+    } while(0)
 
-/* VSX vector AND */
-asm(".macro vsx_vand rt:req,ra:req,rb:req\n"
-    ".long (60<<26)|((\\rt&0x1f)<<21)|((\\ra&0x1f)<<16)"
-    "|((\\rb&0x1f)<<11)|2\n"
-    ".endm\n");
+#define vsx_vsububm(result, a, b)                     \
+    do {                                               \
+        register uint64_t _a __asm__("r3") = (a);     \
+        register uint64_t _b __asm__("r4") = (b);     \
+        register uint64_t _r __asm__("r5");            \
+        __asm__ volatile(".long 0xF0A32001\n\t"        \
+            : "=r"(_r) : "r"(_a), "r"(_b));           \
+        (result) = _r;                                 \
+    } while(0)
 
-long result;
-long a = 0x0102030405060708;
-long b = 0x0807060504030201;
+#define vsx_vand(result, a, b)                        \
+    do {                                               \
+        register uint64_t _a __asm__("r3") = (a);     \
+        register uint64_t _b __asm__("r4") = (b);     \
+        register uint64_t _r __asm__("r5");            \
+        __asm__ volatile(".long 0xF0A32002\n\t"        \
+            : "=r"(_r) : "r"(_a), "r"(_b));           \
+        (result) = _r;                                 \
+    } while(0)
 
-asm("vsx_vaddubm %0,%1,%2\n\t"
-    : "=r"(result) : "r"(a), "r"(b));
+#define vsx_vor(result, a, b)                         \
+    do {                                               \
+        register uint64_t _a __asm__("r3") = (a);     \
+        register uint64_t _b __asm__("r4") = (b);     \
+        register uint64_t _r __asm__("r5");            \
+        __asm__ volatile(".long 0xF0A32003\n\t"        \
+            : "=r"(_r) : "r"(_a), "r"(_b));           \
+        (result) = _r;                                 \
+    } while(0)
 ```
 
 ---
 
 ## Instruction Encoding
 
-All four instructions use primary opcode 60 (`0b111100`) and differ only in bits `[1:0]` of the secondary opcode:
+All four instructions use primary opcode 60 (`0b111100`) and differ only in bits `[1:0]`:
 
 ```
 Bits:  0     5   6    10  11   15  16   20  21        31
       [ PO=60 ][ RT  ][  RA  ][  RB  ][  XO + sel  ]
 ```
 
-| `insn[1:0]` | Instruction |
-|---|---|
-| `00` | `vsx_vaddubm` |
-| `01` | `vsx_vsububm` |
-| `10` | `vsx_vand` |
-| `11` | `vsx_vor` |
+| `insn[1:0]` | Instruction | Opcode (RT=r5, RA=r3, RB=r4) |
+|---|---|---|
+| `00` | `vsx_vaddubm` | `0xF0A32000` |
+| `01` | `vsx_vsububm` | `0xF0A32001` |
+| `10` | `vsx_vand`    | `0xF0A32002` |
+| `11` | `vsx_vor`     | `0xF0A32003` |
 
 ---
 
 ## Based On
 
 - [Microwatt](https://github.com/antonblanchard/microwatt) by Anton Blanchard and contributors
-- [Power ISA v3.1](https://openpowerfoundation.org/specifications/isa/) — opcode 60 VSX encoding, opcode 22 custom sandbox
+- [Power ISA v3.1](https://openpowerfoundation.org/specifications/isa/) — opcode 60 VSX encoding
 - Custom instruction methodology from H. Peter Hofstee's Microwatt custom opcode example
 
 ---

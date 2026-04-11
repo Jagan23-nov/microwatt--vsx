@@ -1,0 +1,7 @@
+=== VSX Unit Tests ===
+Test vaddubm: PASS
+Test vsububm: PASS
+Test vand   : PASS
+Test vor    : PASS
+=== Summary ===
+ALL TESTS PASSED

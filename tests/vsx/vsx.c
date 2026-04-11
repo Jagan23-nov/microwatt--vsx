@@ -33,7 +33,7 @@
         register uint64_t _a __asm__("r3") = (a);     \
         register uint64_t _b __asm__("r4") = (b);     \
         register uint64_t _r __asm__("r5");            \
-        __asm__ volatile(".long 0xF0A32002\n\t"        \
+        __asm__ volatile(".long 0xF0A32001\n\t"        \
             : "=r"(_r) : "r"(_a), "r"(_b));           \
         (result) = _r;                                 \
     } while(0)
@@ -43,7 +43,7 @@
         register uint64_t _a __asm__("r3") = (a);     \
         register uint64_t _b __asm__("r4") = (b);     \
         register uint64_t _r __asm__("r5");            \
-        __asm__ volatile(".long 0xF0A32004\n\t"        \
+        __asm__ volatile(".long 0xF0A32002\n\t"        \
             : "=r"(_r) : "r"(_a), "r"(_b));           \
         (result) = _r;                                 \
     } while(0)
@@ -53,7 +53,7 @@
         register uint64_t _a __asm__("r3") = (a);     \
         register uint64_t _b __asm__("r4") = (b);     \
         register uint64_t _r __asm__("r5");            \
-        __asm__ volatile(".long 0xF0A32006\n\t"        \
+        __asm__ volatile(".long 0xF0A32003\n\t"        \
             : "=r"(_r) : "r"(_a), "r"(_b));           \
         (result) = _r;                                 \
     } while(0)
